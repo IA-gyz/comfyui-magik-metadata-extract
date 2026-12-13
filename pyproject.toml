@@ -1,0 +1,18 @@
+[project]
+name = "comfyui-magik-metadata-extract"
+version = "1.2.0"
+description = 'Magik Metadata Extract'
+authors = [{name = "IA-gyz"}]
+license = {text = "MIT"}
+readme = "README.md"
+requires-python = ">=3.10"
+# Pillow and PyAV (av) are both ComfyUI core dependencies (Pillow>=10.1.0,
+# av>=17.1.0 in core requirements.txt); the extractor imports av lazily.
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/IA-gyz/comfyui-magik-metadata-extract"
+
+[tool.comfy]
+PublisherId = "IA-gyz"
+DisplayName = "Magik Metadata Extract"
