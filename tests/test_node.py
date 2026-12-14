@@ -2,7 +2,7 @@
 
 These run without a ComfyUI install and without PyAV: comfy_api,
 comfy_api.latest and folder_paths are stubbed via sys.modules (same
-conventions as comfyui-magik-duration/test_parity.py and
+conventions as comfyui-magik-duration/tests/test_parity.py and
 comfyui-magik-load-image/tests/test_magik_load_image.py), and the pack
 directory (its name contains hyphens, so it cannot be imported by name) is
 loaded as a synthetic package.
