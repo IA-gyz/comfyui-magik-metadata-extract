@@ -201,6 +201,14 @@ and file-over-socket payload precedence), and the five cache scenarios.
 
 ## Version history
 
+- **1.2.1** — fix: SDXL prompt resolution. `CLIPTextEncodeSDXL` text is now
+  read from UI-format `workflow` payloads (the two trailing string widgets
+  `text_g`/`text_l` per ComfyUI's node schema; the previous name/position
+  mapping never matched core, so SDXL text was silently dropped), and
+  API-format payloads now include `text_l` alongside `text_g` (the resolver
+  looked for a nonexistent `text_t`). An SDXL node whose text widgets cannot
+  be resolved now adds a `notes` entry instead of resolving silently to
+  nothing. The `Metadata` output is unchanged.
 - **1.2.0** — additive: new second output **`Prompt`** (plus a `prompt_format`
   combo input, default `json`) returning the positive/negative conditioning
   text embedded in the file's ComfyUI `prompt`/`workflow` payload — API graph

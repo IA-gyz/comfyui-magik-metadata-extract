@@ -515,7 +515,7 @@ class TestPackMetadata(unittest.TestCase):
         self.assertIn("dependencies = []", text)
         self.assertIn("Magik Metadata Extract", text)
         self.assertIn("PublisherId", text)
-        self.assertIn('version = "1.2.0"', text)
+        self.assertIn('version = "1.2.1"', text)
 
     def test_no_torch_import_in_pack_modules(self):
         for name in ("magik_metadata_extract.py", "extractor.py",

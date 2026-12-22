@@ -1,6 +1,6 @@
 [project]
 name = "comfyui-magik-metadata-extract"
-version = "1.2.0"
+version = "1.2.1"
 description = 'Magik Metadata Extract'
 authors = [{name = "IA-gyz"}]
 license = {text = "MIT"}
