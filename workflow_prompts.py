@@ -47,11 +47,19 @@ _GENERIC_FORWARD_KEYS = ("conditioning", "conditioning_to", "conditioning2",
 # widgets are mapped by name so the fallback walk can read literal prompts.
 _UI_TEXT_WIDGETS = {
     "CLIPTextEncode": ("text",),
-    "CLIPTextEncodeSDXL": ("clip_name", "text_g", "text_t"),
     "String": ("value",),
     "PrimitiveString": ("value",),
     "PrimitiveStringMultiline": ("value",),
 }
+
+# CLIPTextEncodeSDXL (ComfyUI 0.49.1 comfy_extras/nodes_clip_sdxl.py; the
+# widget layout predates that) has schema order width, height, crop_w,
+# crop_h, target_width, target_height, text_g, text_l -- "clip" is a link
+# input and never appears in widgets_values. The text widgets are the
+# trailing string entries, so they are picked out positionally among the
+# strings; a name/position zip would pair names against the six leading
+# integers and silently resolve nothing (the pre-1.2.1 defect).
+_SDXL_TEXT_WIDGETS = ("text_g", "text_l")
 # Literal input names checked (in order) when a CLIPTextEncode ``text``
 # input is a link to a string-producing node (one hop, no recursion).
 _STRING_SOURCE_KEYS = ("value", "string", "text")
@@ -117,11 +125,18 @@ def _graph_from_ui(payload):
                 links[str(name)] = links_map[link_id]
         literals = {}
         widgets = spec.get("widgets_values")
-        names = _UI_TEXT_WIDGETS.get(cls)
-        if isinstance(widgets, list) and names:
-            for name, value in zip(names, widgets):
-                if isinstance(value, str):
-                    literals[name] = value
+        if isinstance(widgets, list):
+            if cls == "CLIPTextEncodeSDXL":
+                strings = [v for v in widgets if isinstance(v, str)]
+                if len(strings) >= 2:
+                    literals[_SDXL_TEXT_WIDGETS[0]] = strings[-2]
+                    literals[_SDXL_TEXT_WIDGETS[1]] = strings[-1]
+            else:
+                names = _UI_TEXT_WIDGETS.get(cls)
+                if names:
+                    for name, value in zip(names, widgets):
+                        if isinstance(value, str):
+                            literals[name] = value
         graph[nid] = _Node(nid, cls, links, literals)
     return graph
 
@@ -181,10 +196,18 @@ class _WalkState:
             self._clip_text(graph, node, out_texts)
             return
         if cls == "CLIPTextEncodeSDXL":
-            for name in ("text_g", "text_t"):
+            resolved = False
+            for name in _SDXL_TEXT_WIDGETS:
                 value = node.literals.get(name)
                 if isinstance(value, str):
                     out_texts.append(value)
+                    resolved = True
+            if not resolved:
+                # A known class with no readable text must not resolve to
+                # silence (notes philosophy, design doc section 5.3; cf. the
+                # zeroed note below).
+                self.notes.append({"node": nid, "type": cls,
+                                   "note": "no SDXL text widgets resolved"})
             return
         if cls == "ConditioningZeroOut":
             # Contributes no text; recording it keeps an empty negative list

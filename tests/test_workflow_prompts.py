@@ -181,13 +181,24 @@ class TestApiResolution(unittest.TestCase):
                            "resolved": False}])
 
     def test_clip_text_encode_sdxl_literals(self):
+        # Core input names per comfy_extras/nodes_clip_sdxl.py: clip is a
+        # link input; the text widgets are text_g and text_l.
         result = analyze_api({
             "3": {"class_type": "CLIPTextEncodeSDXL",
-                  "inputs": {"clip_name": "sdxl", "text_g": "wide",
-                             "text_t": "tall"}},
+                  "inputs": {"clip": ["1", 0], "text_g": "wide",
+                             "text_l": "tall"}},
             "7": sampler("7", positive="3"),
         })
         self.assertEqual(result["samplers"][0]["positive"], ["wide", "tall"])
+
+    def test_clip_text_encode_sdxl_text_l_on_negative_side(self):
+        result = analyze_api({
+            "3": {"class_type": "CLIPTextEncodeSDXL",
+                  "inputs": {"clip": ["1", 0], "text_g": "wide",
+                             "text_l": "tall"}},
+            "7": sampler("7", negative="3"),
+        })
+        self.assertEqual(result["samplers"][0]["negative"], ["wide", "tall"])
 
     def test_cycle_guard_stops(self):
         result = analyze_api({
@@ -303,6 +314,65 @@ class TestPayloadSelection(unittest.TestCase):
         )
         result = wp.analyze({"workflow": ui})
         self.assertEqual(result["samplers"][0]["positive"], ["hello"])
+
+    def test_ui_sdxl_widgets_values_trailing_strings(self):
+        # CLIPTextEncodeSDXL widget order (nodes_clip_sdxl.py): six leading
+        # integers, then text_g, text_l; "clip" is a link input and never
+        # appears in widgets_values.
+        ui = ui_payload(
+            [
+                {"id": 3, "type": "CLIPTextEncodeSDXL",
+                 "widgets_values": [1024, 1024, 0, 0, 1024, 1024,
+                                    "wide", "tall"],
+                 "inputs": [{"name": "clip", "link": 9}], "outputs": []},
+                {"id": 7, "type": "KSampler",
+                 "inputs": [{"name": "positive", "link": 1},
+                            {"name": "negative", "link": 2}],
+                 "widgets_values": []},
+            ],
+            [[1, 3, 0, 7, 2, "CONDITIONING"],
+             [2, 3, 0, 7, 3, "CONDITIONING"]],
+        )
+        result = wp.analyze({"workflow": ui})
+        self.assertEqual(result["samplers"][0]["positive"], ["wide", "tall"])
+        self.assertEqual(result["samplers"][0]["negative"], ["wide", "tall"])
+
+    def test_ui_sdxl_without_text_widgets_notes(self):
+        ui = ui_payload(
+            [
+                {"id": 3, "type": "CLIPTextEncodeSDXL",
+                 "widgets_values": [1024, 1024, 0, 0, 1024, 1024],
+                 "inputs": [], "outputs": []},
+                {"id": 7, "type": "KSampler",
+                 "inputs": [{"name": "positive", "link": 1}],
+                 "widgets_values": []},
+            ],
+            [[1, 3, 0, 7, 2, "CONDITIONING"]],
+        )
+        result = wp.analyze({"workflow": ui})
+        self.assertEqual(result["samplers"][0]["positive"], [])
+        self.assertEqual(
+            result["notes"],
+            [{"node": "3", "type": "CLIPTextEncodeSDXL",
+              "note": "no SDXL text widgets resolved"}],
+        )
+
+    def test_ui_sdxl_empty_string_texts_resolve_without_note(self):
+        # Empty-string texts are legitimate values: resolved, no note.
+        ui = ui_payload(
+            [
+                {"id": 3, "type": "CLIPTextEncodeSDXL",
+                 "widgets_values": [1024, 1024, 0, 0, 1024, 1024, "", ""],
+                 "inputs": [], "outputs": []},
+                {"id": 7, "type": "KSampler",
+                 "inputs": [{"name": "positive", "link": 1}],
+                 "widgets_values": []},
+            ],
+            [[1, 3, 0, 7, 2, "CONDITIONING"]],
+        )
+        result = wp.analyze({"workflow": ui})
+        self.assertEqual(result["samplers"][0]["positive"], ["", ""])
+        self.assertEqual(result["notes"], [])
 
     def test_ui_workflow_without_nodes_list_notes(self):
         result = wp.analyze({"workflow": '{"nodes": 3}'})
